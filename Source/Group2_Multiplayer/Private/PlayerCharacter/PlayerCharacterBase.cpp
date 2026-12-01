@@ -626,6 +626,10 @@ bool APlayerCharacterBase::EquipItem(AItemBase* Item)
 
 	HeldItem = Item;
 	NearbyItems.Remove(Item);
+
+	// event for BP, (mike counting pickups for end of match feats)
+	OnWeaponPickedUp(Item);
+
 	return true;
 }
 

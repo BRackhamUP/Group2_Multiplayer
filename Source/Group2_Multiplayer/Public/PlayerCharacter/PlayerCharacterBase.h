@@ -141,6 +141,11 @@ protected:
 	UFUNCTION(BlueprintImplementableEvent, Category = "Item Pickup")
 	void OnPickupPromptChanged(bool bVisible, AItemBase* PromptItem);
 
+	// fires when this player picks up a weapon, including swaps, the fists never trigger it
+	// on a swap the old weapon is dropped AFTER this fires
+	UFUNCTION(BlueprintImplementableEvent, Category = "Item Pickup")
+	void OnWeaponPickedUp(AItemBase* PickedUpItem);
+
 
 
 
