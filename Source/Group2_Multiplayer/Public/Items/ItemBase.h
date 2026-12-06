@@ -49,6 +49,11 @@ public:
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Item|Placement")
 	FRotator RestRotation = FRotator::ZeroRotator;
 
+	// called when the holder presses Use Item
+	UFUNCTION(BlueprintNativeEvent, Category = "Item|Use")
+	void UseItem(ACharacter* User);
+	virtual void UseItem_Implementation(ACharacter* User);
+
 	// rest rotation facing the given yaw
 	FRotator GetRestRotation(float Yaw) const
 	{

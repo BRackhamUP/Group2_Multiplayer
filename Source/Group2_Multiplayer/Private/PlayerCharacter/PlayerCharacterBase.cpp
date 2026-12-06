@@ -270,6 +270,12 @@ void APlayerCharacterBase::SetupPlayerInputComponent(UInputComponent* PlayerInpu
 	{
 		EnhancedInputComponent->BindAction(DropAction, ETriggerEvent::Started, this, &APlayerCharacterBase::HandleDropPressed);
 	}
+
+	// use held item
+	if (UseItemAction)
+	{
+		EnhancedInputComponent->BindAction(UseItemAction, ETriggerEvent::Started, this, &APlayerCharacterBase::HandleUseItemPressed);
+	}
 }
 
 
@@ -600,6 +606,44 @@ void APlayerCharacterBase::HandleDropPressed()
 
 	// it lands in our pickup range, so make sure the pickup prompt appears straight away
 	NearbyItems.AddUnique(ItemToDrop);
+}
+
+void APlayerCharacterBase::HandleUseItemPressed()
+{
+	// empty handed does nothing, weapons ignore it
+	if (IsValid(HeldItem))
+	{
+		HeldItem->UseItem(this);
+	}
+}
+
+bool APlayerCharacterBase::ReplaceHeldItem(AItemBase* NewItem)
+{
+	if (!IsValid(NewItem) || NewItem->IsHeld() || NewItem == HeldItem)
+	{
+		return false;
+	}
+
+	AItemBase* OldItem = HeldItem;
+
+	if (!EquipItem(NewItem))
+	{
+		return false;
+	}
+
+	// the old item is used up, so remove it
+	if (IsValid(OldItem))
+	{
+		OldItem->Destroy();
+	}
+
+	return true;
+}
+
+bool APlayerCharacterBase::CanUseCombat() const
+{
+	// fists or a weapon can attack, anything else held blocks combat until it is dropped or used
+	return !IsValid(HeldItem) || HeldItem->IsA<AWeaponBase>();
 }
 
 bool APlayerCharacterBase::EquipItem(AItemBase* Item)

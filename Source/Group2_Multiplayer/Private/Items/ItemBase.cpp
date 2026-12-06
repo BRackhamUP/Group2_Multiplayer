@@ -94,6 +94,11 @@ FText AItemBase::GetItemDisplayName() const
 	return FText::FromString(ClassName);
 }
 
+void AItemBase::UseItem_Implementation(ACharacter* User)
+{
+	// override in BP child
+}
+
 void AItemBase::AttachToHolder(ACharacter* NewHolder, USceneComponent* AttachParent, FName SocketName)
 {
 	if (!NewHolder || !AttachParent || IsHeld())

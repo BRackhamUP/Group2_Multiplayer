@@ -85,6 +85,10 @@ protected:
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Input")
 	TObjectPtr<UInputAction> DropAction;
 
+	// use item input, calls UseItem on the held item
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Input")
+	TObjectPtr<UInputAction> UseItemAction;
+
 
 	// minimum sitck magnitude required before facing input is accepeted
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Movement Facing", meta = (ClampMin = "0.0", ClampMax = "1.0"))
@@ -196,6 +200,14 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Combat")
 	AWeaponBase* GetActiveWeapon() const;
 
+	// false while holding an item that isnt a weapon, true when empty handed or holding a weapon
+	UFUNCTION(BlueprintPure, Category = "Combat")
+	bool CanUseCombat() const;
+
+	// destroys the held item and equips NewItem in its place
+	UFUNCTION(BlueprintCallable, Category = "Item Pickup")
+	bool ReplaceHeldItem(AItemBase* NewItem);
+
 	// set the ring to any colour (for the preview in customization screen)
 	UFUNCTION(BlueprintCallable, Category = "Player Ring")
 	void SetRingColour(FLinearColor NewColour);
@@ -228,6 +240,9 @@ private:
 
 	// drop pressed, drop the held weapon in front of the player
 	void HandleDropPressed();
+
+	// use item pressed, tell the held item it was used
+	void HandleUseItemPressed();
 
 	// attach item to this character. This does NOT check HeldItem because callers decide when it is allowed
 	bool EquipItem(AItemBase* Item);
