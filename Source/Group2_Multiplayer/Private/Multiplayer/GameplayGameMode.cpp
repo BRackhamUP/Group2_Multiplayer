@@ -22,8 +22,7 @@ AActor* AGameplayGameMode::ChoosePlayerStart_Implementation(AController* Player)
 	}
 
 	// get the multiplayer session
-	const UMultiplayerGameInstance* MultiplayerGameInstance =
-		Cast<UMultiplayerGameInstance>(GetGameInstance());
+	const UMultiplayerGameInstance* MultiplayerGameInstance = Cast<UMultiplayerGameInstance>(GetGameInstance());
 
 	if (!MultiplayerGameInstance)
 	{
@@ -31,8 +30,7 @@ AActor* AGameplayGameMode::ChoosePlayerStart_Implementation(AController* Player)
 	}
 
 	// get the actual current session slot owned by this controller
-	const int32 PlayerSlot =
-		MultiplayerGameInstance->GetPlayerNumberForController(PlayerController);
+	const int32 PlayerSlot = MultiplayerGameInstance->GetPlayerNumberForController(PlayerController);
 
 	// if this controller is not part of the current session, use unreal's default spawn selection
 	if (PlayerSlot == INDEX_NONE)
@@ -41,8 +39,7 @@ AActor* AGameplayGameMode::ChoosePlayerStart_Implementation(AController* Player)
 	}
 
 	// player slot 0 uses Player1, player slot 1 uses Player2 etc.
-	const FName DesiredPlayerStartTag(
-		*FString::Printf(TEXT("Player%d"), PlayerSlot + 1));
+	const FName DesiredPlayerStartTag(*FString::Printf(TEXT("Player%d"), PlayerSlot + 1));
 
 	// search through every PlayerStart placed in the level
 	for (TActorIterator<APlayerStart> Iterate(GetWorld()); Iterate; ++Iterate)

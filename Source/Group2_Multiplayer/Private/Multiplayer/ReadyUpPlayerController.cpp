@@ -7,6 +7,7 @@
 #include "Engine/LocalPlayer.h"
 #include "TimerManager.h"
 
+// enble tick for calulaitng the player ready hold amount
 AReadyUpPlayerController::AReadyUpPlayerController()
 {
 	PrimaryActorTick.bCanEverTick = true;
@@ -16,6 +17,7 @@ void AReadyUpPlayerController::BeginPlay()
 {
 	Super::BeginPlay();
 
+	// get the unreal asssigned local player to this controller
 	ULocalPlayer* LocalPlayer = GetLocalPlayer();
 
 	if (!LocalPlayer)
@@ -23,9 +25,10 @@ void AReadyUpPlayerController::BeginPlay()
 		return;
 	}
 
-	// Player 1 joins automatically after the level has initialised.
+	// find the controllers position in unreal asssigned local player array
 	const int32 LocalPlayerIndex = GetGameInstance()->GetLocalPlayers().IndexOfByKey(LocalPlayer);
 
+	// player 1 joins automatically, delay till next tick to let the level initialise first
 	if (LocalPlayerIndex == 0)
 	{
 		GetWorldTimerManager().SetTimerForNextTick(this, &AReadyUpPlayerController::AutoJoinPlayerOne);
@@ -36,6 +39,7 @@ void AReadyUpPlayerController::SetupInputComponent()
 {
 	APlayerController::SetupInputComponent();
 
+	// get the local player to access the enhanced input 
 	ULocalPlayer* LocalPlayer = GetLocalPlayer();
 
 	if (!LocalPlayer)
@@ -45,6 +49,7 @@ void AReadyUpPlayerController::SetupInputComponent()
 
 	UEnhancedInputLocalPlayerSubsystem* InputSubsystem = LocalPlayer->GetSubsystem<UEnhancedInputLocalPlayerSubsystem>();
 
+	// remove any prior mapping context first to prevent keeping an existing copy, then add the mapping context
 	if (InputSubsystem && LobbyMappingContext)
 	{
 		InputSubsystem->RemoveMappingContext(LobbyMappingContext);
@@ -60,7 +65,10 @@ void AReadyUpPlayerController::SetupInputComponent()
 
 	if (ReadyAction)
 	{
+		// begin ready hold when pressed
 		EnhancedInputComponent->BindAction(ReadyAction, ETriggerEvent::Started, this, &AReadyUpPlayerController::HandleReadyPressed);
+
+		// stop the hold if button is no longer being pressed or the action is cancelled
 		EnhancedInputComponent->BindAction(ReadyAction, ETriggerEvent::Completed, this, &AReadyUpPlayerController::HandleReadyReleased);
 		EnhancedInputComponent->BindAction(ReadyAction, ETriggerEvent::Canceled, this, &AReadyUpPlayerController::HandleReadyReleased);
 	}
@@ -93,6 +101,7 @@ void AReadyUpPlayerController::SetupInputComponent()
 
 void AReadyUpPlayerController::EndPlay(const EEndPlayReason::Type EndPlayReason)
 {
+	// prevetn build a spud specific controls remaining active when leaving the level
 	ULocalPlayer* LocalPlayer = GetLocalPlayer();
 
 	if (LocalPlayer)
@@ -104,7 +113,6 @@ void AReadyUpPlayerController::EndPlay(const EEndPlayReason::Type EndPlayReason)
 			InputSubsystem->RemoveMappingContext(LobbyMappingContext);
 		}
 	}
-
 	Super::EndPlay(EndPlayReason);
 }
 
@@ -117,6 +125,7 @@ void AReadyUpPlayerController::AutoJoinPlayerOne()
 		return;
 	}
 
+	// each controller has an unreal platform user id
 	const FPlatformUserId PlatformUserId = GetPlatformUserId();
 
 	if (!PlatformUserId.IsValid())
@@ -124,6 +133,7 @@ void AReadyUpPlayerController::AutoJoinPlayerOne()
 		return;
 	}
 
+	// do not let it joing again if this controller already has a session player slot
 	if (MultiplayerGameInstance->GetPlayerNumberForPlatformUser(PlatformUserId.GetInternalId()) != INDEX_NONE)
 	{
 		return;
@@ -134,6 +144,7 @@ void AReadyUpPlayerController::AutoJoinPlayerOne()
 
 int32 AReadyUpPlayerController::GetPlayerNumber() const
 {
+	// get the session player number assocciated eith this controller
 	const FPlatformUserId PlatformUserId = GetPlatformUserId();
 
 	if (!PlatformUserId.IsValid())
@@ -151,6 +162,7 @@ int32 AReadyUpPlayerController::GetPlayerNumber() const
 	return MultiplayerGameInstance->GetPlayerNumberForPlatformUser(PlatformUserId.GetInternalId());
 }
 
+// helper method for getting the multiplayer game instance
 UMultiplayerGameInstance* AReadyUpPlayerController::GetMultiplayerGameInstance() const
 {
 	return Cast<UMultiplayerGameInstance>(GetGameInstance());
@@ -174,20 +186,23 @@ void AReadyUpPlayerController::HandleReadyPressed()
 
 	const int32 PlayerNumber = GetPlayerNumber();
 
-	// the first A press joins without starting the ready hold.
+	// the first time the a button is pressed joins the lobby then press and hold to ready up
 	if (PlayerNumber == INDEX_NONE)
 	{
 		MultiplayerGameInstance->JoinPlayer(PlatformUserId.GetInternalId());
 		return;
 	}
 
+	// get session players to check if the player is part of the session
 	const TArray<FSessionPlayerData>& SessionPlayers = MultiplayerGameInstance->GetSessionPlayers();
 
+	// checkk they are valid players and not ready
 	if (!SessionPlayers.IsValidIndex(PlayerNumber) || SessionPlayers[PlayerNumber].bReady)
 	{
 		return;
 	}
 
+	// begin tracking for how long they have held the ready buttton
 	bHoldingReadyButton = true;
 	ReadyHoldTime = 0.0f;
 	ReadyHoldProgress = 0.0f;
@@ -200,6 +215,7 @@ void AReadyUpPlayerController::HandleReadyReleased()
 		return;
 	}
 
+	// reset the ready up progress if they release the button early
 	bHoldingReadyButton = false;
 	ReadyHoldTime = 0.0f;
 	ReadyHoldProgress = 0.0f;
@@ -209,6 +225,7 @@ void AReadyUpPlayerController::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
 
+	// checkc they are holding ready up 
 	if (!bHoldingReadyButton)
 	{
 		return;
@@ -216,6 +233,7 @@ void AReadyUpPlayerController::Tick(float DeltaSeconds)
 
 	const int32 PlayerNumber = GetPlayerNumber();
 
+	// also cancel hold if they are no longer valid through disconnection or something
 	if (PlayerNumber == INDEX_NONE)
 	{
 		bHoldingReadyButton = false;
@@ -238,14 +256,26 @@ void AReadyUpPlayerController::Tick(float DeltaSeconds)
 		return;
 	}
 
+	// stop the hold if player disconnects or is already ready
 	if (!SessionPlayers[PlayerNumber].bConnected || SessionPlayers[PlayerNumber].bReady)
 	{
 		bHoldingReadyButton = false;
 		ReadyHoldTime = 0.0f;
-		ReadyHoldProgress = SessionPlayers[PlayerNumber].bReady ? 1.0f : 0.0f;
+
+		// keep the progress at 100% complete for players whos ready bool is true
+		if (SessionPlayers[PlayerNumber].bReady)
+		{
+			ReadyHoldProgress = 1.0f;
+		}
+		else
+		{
+			ReadyHoldProgress = 0.0f;
+		}
+
 		return;
 	}
 
+	// increas the held time with delta seconds so the duration is consistent regardless of framerate
 	ReadyHoldTime += DeltaSeconds;
 	ReadyHoldProgress = FMath::Clamp(ReadyHoldTime / RequiredReadyHoldTime, 0.0f, 1.0f);
 
@@ -254,6 +284,7 @@ void AReadyUpPlayerController::Tick(float DeltaSeconds)
 		return;
 	}
 
+	// ready up the player when the required hold time has been reached
 	MultiplayerGameInstance->ReadyPlayer(PlayerNumber);
 
 	bHoldingReadyButton = false;
@@ -266,11 +297,13 @@ void AReadyUpPlayerController::HandleUnready()
 	const int32 PlayerNumber = GetPlayerNumber();
 	UMultiplayerGameInstance* MultiplayerGameInstance = GetMultiplayerGameInstance();
 
+	// check the player is a valis session player
 	if (PlayerNumber == INDEX_NONE || !MultiplayerGameInstance)
 	{
 		return;
 	}
 
+	// tell the game instance ot unready the player and reset the progress
 	if (MultiplayerGameInstance->UnreadyPlayer(PlayerNumber))
 	{
 		bHoldingReadyButton = false;
@@ -281,11 +314,13 @@ void AReadyUpPlayerController::HandleUnready()
 
 void AReadyUpPlayerController::HandlePreviousCosmetic()
 {
+	// cycle backwards throught the list
 	CycleSelectedCosmetic(-1);
 }
 
 void AReadyUpPlayerController::HandleNextCosmetic()
 {
+	// cycle forward throught the list
 	CycleSelectedCosmetic(1);
 }
 
@@ -311,15 +346,27 @@ void AReadyUpPlayerController::HandleNavigateCustomisation(const FInputActionVal
 		return;
 	}
 
+	// read the vertical navigaiton input
 	const float AxisValue = Value.Get<float>();
 
+	// ignore the little deadzone/stick drift
 	if (FMath::IsNearlyZero(AxisValue))
 	{
 		return;
 	}
 
-	// positive input moves up and negative input moves down.
-	const int32 Direction = AxisValue > 0.0f ? -1 : 1;
+	// positive input moves up and negative input moves down, game instance uses this to change the slected category 
+	int32 Direction;
+
+	if (AxisValue > 0.0f)
+	{
+		Direction = -1;
+	}
+	else
+	{
+		Direction = 1;
+	}
+
 	UMultiplayerGameInstance* MultiplayerGameInstance = GetMultiplayerGameInstance();
 
 	if (!MultiplayerGameInstance)
@@ -339,8 +386,12 @@ void AReadyUpPlayerController::HandleRotateSpud(const FInputActionValue& Value)
 		return;
 	}
 
+	// read the horiz input used for rotating spuds
 	const float StickX = Value.Get<float>();
+
+	// get the rotation amount for this frame and iv reversed the direction because the spuds are facing the player when costomising
 	const float DeltaYaw = StickX * -120.0f * GetWorld()->GetDeltaSeconds();
 
+	// player number and roationg amount are used by the bps to apply rotation
 	RotatePreviewCharacter(PlayerNumber, DeltaYaw);
 }
